@@ -1,12 +1,13 @@
 import React from 'react';
 
-const Card = ({ isFlipped, onCardClick }) => {
+const Card = ({ isFlipped, rotationAngle, onCardClick }) => {
   const cardClasses = `card ${isFlipped ? 'flipped' : ''}`;
 
   return (
     <div className="card-container">
       <div 
         className={cardClasses}
+        style={{ '--rotation-angle': `${rotationAngle}deg` }}
         onClick={onCardClick}
       >
         {/* FRONT SIDE */}

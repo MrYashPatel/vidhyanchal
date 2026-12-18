@@ -33,6 +33,16 @@ npm run dev
 
 3. Open your browser and navigate to the URL shown in the terminal (usually `http://localhost:5173`)
 
+### Reviews API
+
+Reviews are stored in MongoDB Atlas through the backend API. Copy `.env.example` to `.env`, add your Atlas connection string, then run the API in a second terminal:
+
+```bash
+npm run server
+```
+
+Keep the API running alongside `npm run dev`. The frontend proxies `/api` requests to `http://127.0.0.1:3001` during development.
+
 ### Building for Production
 
 ```bash

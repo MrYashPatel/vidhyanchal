@@ -9,51 +9,11 @@ const Welcome = () => {
     message: ''
   });
 
-  const baseTestimonials = [
-    {
-      name: 'Rajesh Kumar',
-      service: 'Professional Resume',
-      rating: 5,
-      review: 'Outstanding service! My resume was completely transformed and I landed 3 interviews within a week. The ATS optimization really works!',
-      date: 'December 2024'
-    },
-    {
-      name: 'Priya Sharma',
-      service: 'Executive Resume',
-      rating: 5,
-      review: 'Excellent work on my executive resume. The team understood my requirements perfectly and delivered a polished, professional document that helped me secure a senior management position.',
-      date: 'November 2024'
-    },
-    {
-      name: 'Amit Patel',
-      service: 'ATS Optimized Resume',
-      rating: 5,
-      review: 'Highly recommended! The ATS optimization made a huge difference. My resume now passes through applicant tracking systems and I\'m getting more callbacks than ever before.',
-      date: 'December 2024'
-    },
-    {
-      name: 'Sneha Reddy',
-      service: 'LinkedIn Profile Optimization',
-      rating: 5,
-      review: 'My LinkedIn profile looks amazing now! Professional, engaging, and optimized for recruiters. I\'ve noticed a significant increase in profile views and connection requests.',
-      date: 'November 2024'
-    },
-    {
-      name: 'Vikram Singh',
-      service: 'Entry Level Resume',
-      rating: 5,
-      review: 'As a fresh graduate, I was struggling to create an impressive resume. The team helped me highlight my skills and projects beautifully. Got my first job within 2 weeks!',
-      date: 'October 2024'
-    },
-    {
-      name: 'Ananya Iyer',
-      service: 'Cover Letter',
-      rating: 5,
-      review: 'The cover letter was perfectly crafted and tailored to my target role. It complemented my resume wonderfully and helped me stand out from other applicants.',
-      date: 'December 2024'
-    }
-  ];
   const [customerTestimonials, setCustomerTestimonials] = useState([]);
+  const [reviewSlide, setReviewSlide] = useState(0);
+  const [reviewsLoading, setReviewsLoading] = useState(true);
+  const [reviewsError, setReviewsError] = useState(false);
+  const reviewPointerStartXRef = React.useRef(0);
 
   const formatReviewDate = (dateValue) => {
     if (!dateValue) return '';
@@ -63,19 +23,47 @@ const Welcome = () => {
   };
 
   useEffect(() => {
-    const reviewsKey = 'customerReviews';
-    const existingRaw = window.localStorage.getItem(reviewsKey);
-    if (!existingRaw) return;
-
-    try {
-      const parsed = JSON.parse(existingRaw);
-      if (Array.isArray(parsed)) setCustomerTestimonials(parsed);
-    } catch (e) {
-      // Ignore malformed localStorage data.
-    }
+    fetch('/api/reviews')
+      .then((response) => {
+        if (!response.ok) throw new Error('Unable to load reviews');
+        return response.json();
+      })
+      .then((reviews) => {
+        setCustomerTestimonials(reviews);
+        setReviewSlide(0);
+      })
+      .catch((error) => {
+        console.error('Unable to load reviews:', error);
+        setReviewsError(true);
+      })
+      .finally(() => setReviewsLoading(false));
   }, []);
 
-  const testimonials = [...customerTestimonials, ...baseTestimonials];
+  const testimonials = customerTestimonials;
+  const reviewsPerSlide = 6;
+  const reviewSlides = Array.from(
+    { length: Math.ceil(testimonials.length / reviewsPerSlide) },
+    (_, slideIndex) => testimonials.slice(
+      slideIndex * reviewsPerSlide,
+      (slideIndex + 1) * reviewsPerSlide,
+    ),
+  );
+
+  const moveReviewSlide = (direction) => {
+    if (reviewSlides.length < 2) return;
+    setReviewSlide((currentSlide) => (
+      (currentSlide + direction + reviewSlides.length) % reviewSlides.length
+    ));
+  };
+
+  const handleReviewPointerStart = (event) => {
+    reviewPointerStartXRef.current = event.clientX;
+  };
+
+  const handleReviewPointerEnd = (event) => {
+    const deltaX = reviewPointerStartXRef.current - event.clientX;
+    if (Math.abs(deltaX) > 50) moveReviewSlide(deltaX > 0 ? 1 : -1);
+  };
 
   const services = [
     { name: 'Entry Level Resume', price: '₹499' },
@@ -217,25 +205,64 @@ const Welcome = () => {
       <div id="reviews" style={{ padding: '40px 20px' }}>
         <h2 className="section-title" style={{ textAlign: 'center', color: 'white', marginBottom: '40px' }}>Customer Reviews</h2>
 
-        <div className="testimonials-grid">
-          {testimonials.map((testimonial, index) => (
-            <div key={index} className="testimonial-card">
-              <div className="testimonial-header">
-                <div className="testimonial-info">
-                  <h4 className="testimonial-name">{testimonial.name}</h4>
-                  <p className="testimonial-service">{testimonial.service}</p>
+        <div
+          className="reviews-carousel"
+          onPointerDown={handleReviewPointerStart}
+          onPointerUp={handleReviewPointerEnd}
+          onPointerCancel={handleReviewPointerEnd}
+        >
+          <div className="reviews-viewport">
+            <div
+              className="reviews-track"
+              style={{ transform: `translateX(-${reviewSlide * 100}%)` }}
+            >
+              {reviewSlides.map((slide, slideIndex) => (
+                <div className="review-slide" key={slideIndex}>
+                  <div className="testimonials-grid">
+                    {slide.map((testimonial) => (
+                      <div key={testimonial._id || `${testimonial.name}-${testimonial.date}`} className="testimonial-card">
+                        <div className="testimonial-header">
+                          <div className="testimonial-info">
+                            <h4 className="testimonial-name">{testimonial.name}</h4>
+                            <p className="testimonial-service">{testimonial.service}</p>
+                          </div>
+                          <div className="testimonial-rating">
+                            {[...Array(testimonial.rating)].map((_, starIndex) => (
+                              <span key={starIndex} className="star">★</span>
+                            ))}
+                          </div>
+                        </div>
+                        <p className="testimonial-text">{testimonial.review}</p>
+                        <p className="testimonial-date">{formatReviewDate(testimonial.date)}</p>
+                      </div>
+                    ))}
+                  </div>
                 </div>
-                <div className="testimonial-rating">
-                  {[...Array(testimonial.rating)].map((_, i) => (
-                    <span key={i} className="star">★</span>
-                  ))}
-                </div>
-              </div>
-              <p className="testimonial-text">{testimonial.review}</p>
-              <p className="testimonial-date">{formatReviewDate(testimonial.date)}</p>
+              ))}
             </div>
-          ))}
+          </div>
+
         </div>
+
+        {reviewsLoading && <p className="reviews-status">Loading reviews...</p>}
+        {reviewsError && (
+          <p className="reviews-status">Reviews temporarily unavailable. Please try again shortly.</p>
+        )}
+
+        {!reviewsLoading && !reviewsError && reviewSlides.length > 1 && (
+          <div className="review-dots" aria-label="Review slides">
+            {reviewSlides.map((_, slideIndex) => (
+              <button
+                key={slideIndex}
+                type="button"
+                className={`review-dot ${slideIndex === reviewSlide ? 'active' : ''}`}
+                onClick={() => setReviewSlide(slideIndex)}
+                aria-label={`Go to review slide ${slideIndex + 1}`}
+                aria-current={slideIndex === reviewSlide ? 'true' : undefined}
+              />
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Contact Us Footer */}
@@ -265,7 +292,7 @@ const Welcome = () => {
                     <div className="address-block">
                       <span>Vindhyachal Resume Maker</span>
                       <span>Professional Resume Services</span>
-                      <span>Serving Pan India</span>
+                      <span>Serving Globally</span>
                       <span>India</span>
                     </div>
                   </div>

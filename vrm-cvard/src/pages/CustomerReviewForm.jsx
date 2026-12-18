@@ -22,26 +22,26 @@ const CustomerReviewForm = () => {
     });
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    try {
+      const response = await fetch('/api/reviews', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: formData.name,
+          service: formData.serviceOpted,
+          rating: formData.rating,
+          review: formData.message,
+        }),
+      });
 
-    // For now (no Mongo yet): persist the review locally so the homepage can render it.
-    const reviewsKey = 'customerReviews';
-    const existingRaw = window.localStorage.getItem(reviewsKey);
-    const existingReviews = existingRaw ? JSON.parse(existingRaw) : [];
-
-    const newReview = {
-      name: formData.name,
-      service: formData.serviceOpted,
-      rating: formData.rating,
-      review: formData.message,
-      date: new Date().toISOString(),
-    };
-
-    window.localStorage.setItem(reviewsKey, JSON.stringify([newReview, ...existingReviews]));
-
-    // Send the user back to the reviews section.
-    window.location.href = '/#reviews';
+      if (!response.ok) throw new Error('Unable to save review');
+      window.location.href = '/#reviews';
+    } catch (error) {
+      console.error('Unable to save review:', error);
+      window.alert('Review save nahi ho paaya. Please try again.');
+    }
   };
 
   return (
@@ -49,6 +49,12 @@ const CustomerReviewForm = () => {
       <div className="welcome-hero">
         <div className="welcome-hero-content customer-review-hero-content">
           <div className="form-section" style={{ margin: '0 auto', maxWidth: 720 }}>
+            <div className="customer-review-heading">
+              <h1>Share Your Feedback</h1>
+              <p>
+                Your experience matters to us. Tell us how we helped you move one step closer to your dream career.
+              </p>
+            </div>
             <form className="contact-form" onSubmit={handleSubmit}>
               <div className="form-group">
                 <label htmlFor="name">Name</label>

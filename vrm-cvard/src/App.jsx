@@ -27,7 +27,7 @@ function App() {
     getIsCustomerReviewFormPage(),
   );
 
-  const [isFlipped, setIsFlipped] = useState(false);
+  const [rotationAngle, setRotationAngle] = useState(0);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [showHomePage, setShowHomePage] = useState(false);
   const touchStartYRef = useRef(0);
@@ -59,7 +59,7 @@ function App() {
 
   // Reset card flip state when leaving/entering the standalone form page.
   useEffect(() => {
-    if (isCustomerReviewFormPage) setIsFlipped(false);
+    if (isCustomerReviewFormPage) setRotationAngle(0);
   }, [isCustomerReviewFormPage]);
 
   // Keep page content in sync with browser back/forward + hash changes.
@@ -73,10 +73,15 @@ function App() {
     };
   }, []);
 
-  const triggerFlip = () => {
-    if (isFlippingRef.current) return;
+  const isFlipped = Math.abs(rotationAngle % 360) === 180;
+
+  const triggerFlip = (direction) => {
+    if (!direction || isFlippingRef.current) return;
     isFlippingRef.current = true;
-    setIsFlipped(prev => !prev);
+    // Accumulate the rotation so repeated swipes in one direction
+    // continue in that direction instead of toggling backwards.
+    const rotationStep = direction === 'up' ? 180 : -180;
+    setRotationAngle(prev => prev + rotationStep);
     setTimeout(() => {
       isFlippingRef.current = false;
     }, 800);
@@ -84,7 +89,7 @@ function App() {
 
   const handleCardWheel = (e) => {
     if (e.deltaY !== 0) {
-      triggerFlip();
+      triggerFlip(e.deltaY < 0 ? 'up' : 'down');
     }
   };
 
@@ -96,7 +101,7 @@ function App() {
     const touchEndY = e.changedTouches[0].clientY;
     const deltaY = touchStartYRef.current - touchEndY;
     if (Math.abs(deltaY) > 50) {
-      triggerFlip();
+      triggerFlip(deltaY > 0 ? 'up' : 'down');
     }
   };
 
@@ -134,6 +139,7 @@ function App() {
           <div className="container">
             <Card
               isFlipped={isFlipped}
+              rotationAngle={rotationAngle}
               onCardClick={handleCardClick}
             />
           </div>
