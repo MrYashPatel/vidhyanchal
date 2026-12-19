@@ -2,11 +2,16 @@ import 'dotenv/config';
 import cors from 'cors';
 import express from 'express';
 import { MongoClient } from 'mongodb';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const app = express();
 const port = Number(process.env.PORT || 3001);
+const host = process.env.HOST || '0.0.0.0';
 const mongoUri = process.env.MONGODB_URI;
 const databaseName = process.env.MONGODB_DB_NAME || 'vrm';
+const currentDirectory = path.dirname(fileURLToPath(import.meta.url));
+const clientBuildDirectory = path.resolve(currentDirectory, '../dist');
 
 if (!mongoUri) {
   throw new Error('MONGODB_URI is missing. Add it to .env before starting the API.');
@@ -67,6 +72,9 @@ const defaultReviews = [
 app.use(cors());
 app.use(express.json());
 
+// In production, Express serves the Vite build from the same container as the API.
+app.use(express.static(clientBuildDirectory));
+
 let reviewsCollection;
 
 app.get('/api/health', (_req, res) => {
@@ -108,6 +116,11 @@ app.post('/api/reviews', async (req, res) => {
   }
 });
 
+// Let client-side routes such as /customerreviewform work after a page refresh.
+app.get(/^(?!\/api(?:\/|$)).*/, (_req, res) => {
+  res.sendFile(path.join(clientBuildDirectory, 'index.html'));
+});
+
 const start = async () => {
   await mongoClient.connect();
   const database = mongoClient.db(databaseName);
@@ -123,8 +136,8 @@ const start = async () => {
     );
   }
 
-  app.listen(port, () => {
-    console.log(`Review API running on http://127.0.0.1:${port}`);
+  app.listen(port, host, () => {
+    console.log(`Review API running on http://${host}:${port}`);
   });
 };
 
