@@ -11,6 +11,8 @@ const Welcome = () => {
 
   const [customerTestimonials, setCustomerTestimonials] = useState([]);
   const [reviewSlide, setReviewSlide] = useState(0);
+  const [reviewTrackIndex, setReviewTrackIndex] = useState(1);
+  const [isReviewTrackResetting, setIsReviewTrackResetting] = useState(false);
   const [reviewsLoading, setReviewsLoading] = useState(true);
   const [reviewsError, setReviewsError] = useState(false);
   const reviewPointerStartXRef = React.useRef(0);
@@ -31,6 +33,7 @@ const Welcome = () => {
       .then((reviews) => {
         setCustomerTestimonials(reviews);
         setReviewSlide(0);
+        setReviewTrackIndex(1);
       })
       .catch((error) => {
         console.error('Unable to load reviews:', error);
@@ -49,11 +52,36 @@ const Welcome = () => {
     ),
   );
 
+  // Clone the last and first slides so moving past either edge keeps the
+  // swipe direction continuous. The track is reset invisibly after the
+  // transition reaches a cloned slide.
+  const reviewTrackSlides = reviewSlides.length > 1
+    ? [reviewSlides[reviewSlides.length - 1], ...reviewSlides, reviewSlides[0]]
+    : reviewSlides;
+
   const moveReviewSlide = (direction) => {
     if (reviewSlides.length < 2) return;
     setReviewSlide((currentSlide) => (
       (currentSlide + direction + reviewSlides.length) % reviewSlides.length
     ));
+    setReviewTrackIndex((currentIndex) => currentIndex + direction);
+  };
+
+  const handleReviewTrackTransitionEnd = () => {
+    if (reviewSlides.length < 2) return;
+
+    if (reviewTrackIndex === 0 || reviewTrackIndex === reviewSlides.length + 1) {
+      setIsReviewTrackResetting(true);
+      setReviewTrackIndex(reviewTrackIndex === 0 ? reviewSlides.length : 1);
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => setIsReviewTrackResetting(false));
+      });
+    }
+  };
+
+  const goToReviewSlide = (slideIndex) => {
+    setReviewSlide(slideIndex);
+    setReviewTrackIndex(slideIndex + 1);
   };
 
   const handleReviewPointerStart = (event) => {
@@ -214,9 +242,13 @@ const Welcome = () => {
           <div className="reviews-viewport">
             <div
               className="reviews-track"
-              style={{ transform: `translateX(-${reviewSlide * 100}%)` }}
+              onTransitionEnd={handleReviewTrackTransitionEnd}
+              style={{
+                transform: `translateX(-${reviewTrackIndex * 100}%)`,
+                transition: isReviewTrackResetting ? 'none' : undefined,
+              }}
             >
-              {reviewSlides.map((slide, slideIndex) => (
+              {reviewTrackSlides.map((slide, slideIndex) => (
                 <div className="review-slide" key={slideIndex}>
                   <div className="testimonials-grid">
                     {slide.map((testimonial) => (
@@ -256,7 +288,7 @@ const Welcome = () => {
                 key={slideIndex}
                 type="button"
                 className={`review-dot ${slideIndex === reviewSlide ? 'active' : ''}`}
-                onClick={() => setReviewSlide(slideIndex)}
+                onClick={() => goToReviewSlide(slideIndex)}
                 aria-label={`Go to review slide ${slideIndex + 1}`}
                 aria-current={slideIndex === reviewSlide ? 'true' : undefined}
               />
